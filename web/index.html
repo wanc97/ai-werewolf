@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>AI 狼人杀</title>
+<style>
+  :root {
+    --bg: #0f1320;
+    --panel: #1a2032;
+    --panel-2: #222a40;
+    --text: #e6e9f2;
+    --muted: #8a93ad;
+    --accent: #6c8cff;
+    --accent-2: #ffd166;
+    --danger: #ff6b6b;
+    --good: #4cd4a0;
+    --border: #2c3550;
+    --night: #1a1f3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 12px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: 1px; }
+  .badge {
+    font-size: 13px; padding: 3px 10px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.role { color: var(--accent-2); border-color: #4a4326; background: #2a2615; }
+  .badge.status-wait { color: var(--accent-2); border-color: #4a4326; }
+  .badge.status-ai { color: var(--muted); }
+  .badge.status-over { color: var(--good); border-color: #245; }
+  .spacer { flex: 1; }
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 8px;
+    padding: 9px 15px; font-size: 14px; background: var(--accent); color: #fff;
+    transition: filter .15s ease;
+  }
+  button:hover { filter: brightness(1.12); }
+  button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button.warn { background: #5a3a3a; color: #ffd9d9; }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+
+  /* 两个看板 */
+  .boards { flex: 1; display: flex; min-height: 0; }
+  .board { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .board.private { background: var(--night); border-left: 1px solid var(--border); flex: 0 0 38%; }
+  .board-head {
+    padding: 9px 16px; font-size: 13px; font-weight: 700; letter-spacing: .5px;
+    color: #c7d0ea; background: rgba(255,255,255,.03); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .board.private .board-head { color: #b9c2ff; }
+  .board-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 5px; }
+
+  .line { line-height: 1.55; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+  .line.empty { height: 4px; }
+  .line.night { color: #9db0ff; }
+  .line.day { color: var(--accent-2); }
+  .line.vote { color: #ff9eb5; }
+  .line.gun { color: var(--danger); font-weight: 600; }
+  .line.badge2 { color: var(--accent-2); font-weight: 600; }
+  .line.over { color: var(--good); font-weight: 700; }
+  .line.section { color: #c7d0ea; font-weight: 700; margin-top: 6px; }
+  .line.role { color: var(--accent-2); font-weight: 600; }
+  .line.speech { color: var(--text); }
+  .line.speech b { color: #cfe1ff; }
+  .empty-hint { color: var(--muted); font-size: 13px; font-style: italic; }
+
+  /* 行动区 */
+  footer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 18px; }
+  .prompt-label { color: var(--accent-2); font-size: 13.5px; margin-bottom: 9px; min-height: 18px; }
+  .prompt-label.muted { color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .actions .opt { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .actions .opt:hover { border-color: var(--accent); filter: none; background: #2a3450; }
+  .actions input[type=text], .actions input[type=number] {
+    flex: 1; min-width: 180px; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 10px 13px; font-size: 15px; font-family: inherit;
+  }
+  .actions input:focus { outline: none; border-color: var(--accent); }
+  .actions .grp { display: flex; gap: 6px; align-items: center; }
+  .actions .grp .lab { color: var(--muted); font-size: 13px; }
+
+  /* 开始弹窗 */
+  .overlay { position: fixed; inset: 0; background: rgba(8,10,18,.8);
+    display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 26px 28px; width: 380px; max-width: 92vw; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal h2 { margin: 0 0 4px; font-size: 20px; }
+  .modal p.sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 7px; }
+  .field input, .field select { width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); padding: 9px 0; }
+  .seg button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .check input { width: auto; }
+  .modal .start-btn { width: 100%; padding: 12px; font-size: 15px; margin-top: 6px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🐺 AI 狼人杀</h1>
+    <span id="badge-players" class="badge" style="display:none"></span>
+    <span id="badge-role" class="badge role" style="display:none"></span>
+    <span class="spacer"></span>
+    <span id="badge-status" class="badge">未开始</span>
+    <button id="btn-restart" class="ghost">新游戏</button>
+  </header>
+
+  <div class="boards">
+    <section class="board public">
+      <div class="board-head">☀️ 白天 · 公开实况</div>
+      <div id="log-public" class="board-body"></div>
+    </section>
+    <section class="board private">
+      <div class="board-head">🌙 夜晚 · 你的私密信息</div>
+      <div id="log-private" class="board-body"></div>
+    </section>
+  </div>
+
+  <footer>
+    <div id="prompt-label" class="prompt-label muted">游戏未开始</div>
+    <div id="actions" class="actions"></div>
+  </footer>
+
+  <!-- 开始弹窗 -->
+  <div id="overlay" class="overlay">
+    <div class="modal">
+      <h2>开始一局狼人杀</h2>
+      <p class="sub">和 AI 玩家同场博弈，你将随机入座一个座位号。</p>
+      <div class="field">
+        <label>玩家人数</label>
+        <div class="seg" id="seg-players"></div>
+      </div>
+      <div class="field">
+        <label>你的昵称</label>
+        <input id="in-name" type="text" value="玩家" maxlength="12" />
+      </div>
+      <div class="field">
+        <label>你的角色</label>
+        <select id="in-role">
+          <option value="">随机分配</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input id="in-sheriff" type="checkbox" />
+          启用警长竞选（首日竞选警长，警长票权 1.5 且决定发言方向）
+        </label>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input id="in-dry" type="checkbox" />
+          测试模式（不调用 AI，AI 随机行动，可离线体验流程）
+        </label>
+      </div>
+      <button id="btn-start" class="start-btn">开始游戏</button>
+      <div class="hint">左侧看公开的白天博弈，右侧看你自己的夜晚私密信息。
+        轮到你时，下方会出现可点击的操作按钮。</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const logPublic = document.getElementById("log-public");
+  const logPrivate = document.getElementById("log-private");
+  const actionsEl = document.getElementById("actions");
+  const promptLabel = document.getElementById("prompt-label");
+  const badgeStatus = document.getElementById("badge-status");
+  const badgePlayers = document.getElementById("badge-players");
+  const badgeRole = document.getElementById("badge-role");
+  const btnRestart = document.getElementById("btn-restart");
+  const overlay = document.getElementById("overlay");
+
+  let lastId = -1, waiting = false, finished = false, polling = null;
+  let chosenPlayers = 5, specKey = "";
+  let boardsData = {};   // { "5": {werewolf:1,...}, ... } 由 /api/config 拉取
+  const ROLE_CN = { villager: "村民", werewolf: "狼人", seer: "预言家",
+                    witch: "女巫", hunter: "猎人", fool: "愚者" };
+  const segPlayers = document.getElementById("seg-players");
+  const roleSelect = document.getElementById("in-role");
+
+  // 根据当前人数板子，刷新可选角色（只列出该板子里存在的角色）
+  function refreshRoleOptions() {
+    const board = boardsData[String(chosenPlayers)] || {};
+    const prev = roleSelect.value;
+    roleSelect.innerHTML = "";
+    const rnd = document.createElement("option");
+    rnd.value = ""; rnd.textContent = "随机分配";
+    roleSelect.appendChild(rnd);
+    let keep = false;
+    for (const [key, cnt] of Object.entries(board)) {
+      if (cnt <= 0) continue;
+      const opt = document.createElement("option");
+      opt.value = key; opt.textContent = ROLE_CN[key] || key;
+      roleSelect.appendChild(opt);
+      if (key === prev) keep = true;
+    }
+    roleSelect.value = keep ? prev : "";   // 原选择在新板子不存在则回退到随机
+  }
+
+  // 根据配置生成人数按钮
+  function buildPlayerButtons(counts) {
+    segPlayers.innerHTML = "";
+    counts.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.dataset.v = c; b.textContent = c + " 人";
+      if (i === 0) { b.classList.add("active"); chosenPlayers = c; }
+      segPlayers.appendChild(b);
+    });
+    refreshRoleOptions();
+  }
+
+  segPlayers.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    [...segPlayers.children].forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); chosenPlayers = parseInt(b.dataset.v, 10);
+    refreshRoleOptions();
+  });
+  document.getElementById("btn-start").addEventListener("click", startGame);
+
+  // 拉取后端配置，自动适配人数与角色选项
+  async function loadConfig() {
+    try {
+      const res = await fetch("/api/config");
+      const cfg = await res.json();
+      boardsData = cfg.boards || {};
+      const counts = (cfg.player_counts && cfg.player_counts.length)
+        ? cfg.player_counts : [5];
+      buildPlayerButtons(counts);
+    } catch (e) {
+      buildPlayerButtons([5, 7, 9, 12]);   // 拉取失败时的兜底
+    }
+  }
+  loadConfig();
+  btnRestart.addEventListener("click", () => {
+    // 重置状态，确保重启服务后能正常开始新游戏
+    if (polling) { clearInterval(polling); polling = null; }
+    lastId = -1; waiting = false; finished = false; specKey = "";
+    overlay.style.display = "flex";
+    loadConfig();  // 重新拉取配置（服务可能刚重启）
+  });
+
+  async function startGame() {
+    const name = document.getElementById("in-name").value.trim() || "玩家";
+    const role = document.getElementById("in-role").value;
+    const dry = document.getElementById("in-dry").checked;
+    const sheriff = document.getElementById("in-sheriff").checked;
+    logPublic.innerHTML = ""; logPrivate.innerHTML = "";
+    lastId = -1; waiting = false; finished = false; specKey = "";
+    badgeRole.style.display = "none";
+    const res = await fetch("/api/start", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: chosenPlayers, name, role, dry_run: dry, enable_sheriff: sheriff }),
+    });
+    if (!res.ok) {
+      let msg = "开始游戏失败，请重试";
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      alert(msg);
+      return;   // 保持弹窗打开
+    }
+    overlay.style.display = "none";
+    badgePlayers.style.display = ""; badgePlayers.textContent = chosenPlayers + " 人局";
+    setStatus("ai");
+    if (!polling) polling = setInterval(poll, 450);
+    poll();
+  }
+
+  function classify(text) {
+    const t = text;
+    if (t.trim() === "") return "empty";
+    if (t.includes("胜利方") || t.includes("游戏结束")) return "over";
+    if (t.includes("你的角色是") || t.includes("角色描述")) return "role";
+    if (t.includes("🔫")) return "gun";
+    if (t.includes("🎖️")) return "badge2";
+    if (/^===|^---/.test(t) || t.includes("阶段") || t.includes("复盘")) return "section";
+    if (t.includes("🌙") || t.includes("天黑") || /第\d+夜/.test(t)) return "night";
+    if (t.includes("投票") || t.includes("放逐") || t.includes("⚖️")) return "vote";
+    if (t.includes("天亮") || t.includes("📢") || /第\d+天/.test(t)) return "day";
+    // 发言行：玩家X号：...
+    if (/^玩家\d+号(（.*）)?：/.test(t)) return "speech";
+    return "";
+  }
+
+  function render(events) {
+    let bumpedPub = false, bumpedPri = false;
+    for (const ev of events) {
+      const div = document.createElement("div");
+      div.className = "line " + classify(ev.text);
+      div.textContent = ev.text;
+      if (ev.board === "private") { logPrivate.appendChild(div); bumpedPri = true; }
+      else { logPublic.appendChild(div); bumpedPub = true; }
+      const m = ev.text.match(/你的角色是：(.+)/);
+      if (m) { badgeRole.style.display = ""; badgeRole.textContent = "你：" + m[1].trim(); }
+    }
+    if (bumpedPub) logPublic.scrollTop = logPublic.scrollHeight;
+    if (bumpedPri) logPrivate.scrollTop = logPrivate.scrollHeight;
+  }
+
+  function setStatus(kind) {
+    badgeStatus.className = "badge status-" + kind;
+    badgeStatus.textContent =
+      kind === "wait" ? "🟡 轮到你了" : kind === "ai" ? "AI 行动中…" :
+      kind === "over" ? "✅ 游戏结束" : "未开始";
+  }
+
+  function clearActions() { actionsEl.innerHTML = ""; }
+
+  function mkBtn(text, cls, onClick) {
+    const b = document.createElement("button");
+    b.className = cls; b.textContent = text; b.addEventListener("click", onClick);
+    return b;
+  }
+
+  // 根据 input_spec 渲染操作区
+  function renderAction(spec) {
+    clearActions();
+    promptLabel.className = "prompt-label";
+    promptLabel.textContent = (spec && spec.label) ? spec.label.replace(/[:：]\s*$/, "") : "请操作：";
+
+    if (!spec) { // 兜底文本
+      buildText({ placeholder: "输入…", skip: "跳过" }); return;
+    }
+    if (spec.kind === "text") { buildText(spec); return; }
+    if (spec.kind === "buttons") {
+      for (const b of spec.buttons)
+        actionsEl.appendChild(mkBtn(b.text, b.style === "ghost" ? "ghost" : "opt",
+                                    () => submit(b.value)));
+      return;
+    }
+    if (spec.kind === "choice") {
+      const opts = spec.options || [];
+      if (opts.length === 0) { buildText({ placeholder: "输入玩家编号…", skip: spec.skip }); return; }
+      for (const id of opts)
+        actionsEl.appendChild(mkBtn((spec.prefix || "玩家") + id + "号", "opt",
+                                    () => submit(String(id))));
+      if (spec.skip) actionsEl.appendChild(mkBtn(spec.skip, "ghost", () => submit("")));
+      return;
+    }
+    if (spec.kind === "witch") {
+      if (spec.can_heal) actionsEl.appendChild(mkBtn("💊 救人", "opt", () => submit("救")));
+      if (spec.can_poison) {
+        const grp = document.createElement("div"); grp.className = "grp";
+        const lab = document.createElement("span"); lab.className = "lab"; lab.textContent = "毒杀";
+        const inp = document.createElement("input");
+        inp.type = "number"; inp.placeholder = "编号"; inp.style.maxWidth = "90px"; inp.min = "1";
+        const go = mkBtn("☠️ 下毒", "opt", () => {
+          const v = inp.value.trim(); if (v) submit("毒" + v);
+        });
+        inp.addEventListener("keydown", e => { if (e.key === "Enter") go.click(); });
+        grp.appendChild(lab); grp.appendChild(inp); grp.appendChild(go);
+        actionsEl.appendChild(grp);
+      }
+      actionsEl.appendChild(mkBtn("跳过（不用药）", "ghost", () => submit("")));
+      return;
+    }
+    buildText(spec);
+  }
+
+  function buildText(spec) {
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.placeholder = spec.placeholder || "输入…";
+    const send = mkBtn("提交", "", () => { const v = inp.value.trim(); submit(v); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(inp.value.trim()); } });
+    actionsEl.appendChild(inp);
+    actionsEl.appendChild(send);
+    if (spec.skip) actionsEl.appendChild(mkBtn(spec.skip, "ghost", () => submit("")));
+    setTimeout(() => inp.focus(), 30);
+  }
+
+  function idleAction() {
+    clearActions();
+    promptLabel.className = "prompt-label muted";
+    promptLabel.textContent = finished ? "本局结束，点右上角「新游戏」再来一局。" : "AI 正在行动，请稍候…";
+  }
+
+  async function poll() {
+    let res;
+    try { res = await fetch("/api/state?after=" + lastId); } catch (e) {
+      // 服务器不可达时停止轮询，等用户点"新游戏"重新连接
+      if (polling) { clearInterval(polling); polling = null; }
+      setStatus(""); promptLabel.textContent = "连接已断开，请重启服务后点击「新游戏」";
+      return;
+    }
+    const data = await res.json();
+    if (!data.started) return;
+    if (data.events && data.events.length) { render(data.events); lastId = data.last_id; }
+
+    if (data.finished && !finished) {
+      finished = true; setStatus("over"); idleAction();
+      clearInterval(polling); polling = null; return;
+    }
+    if (data.waiting) {
+      // 用 spec 的 label 作为去重键，避免重复重建（否则会清空用户正在输入的内容）
+      const key = JSON.stringify(data.input_spec || data.prompt);
+      if (!waiting || key !== specKey) {
+        waiting = true; specKey = key; setStatus("wait"); renderAction(data.input_spec);
+      }
+    } else if (waiting) {
+      waiting = false; specKey = ""; setStatus("ai"); idleAction();
+    } else if (!finished) {
+      setStatus("ai");
+    }
+  }
+
+  async function submit(value) {
+    if (!waiting) return;
+    waiting = false; specKey = "";
+    clearActions();
+    promptLabel.className = "prompt-label muted";
+    promptLabel.textContent = "✓ 已提交，等待结果…";
+    try {
+      await fetch("/api/input", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      });
+    } catch (e) {}
+    poll();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# AI狼人杀系统依赖
+
+# Web 界面
+flask>=3.0.0
+
+# 可选：如果你使用OpenAI API
+openai>=1.0.0
+
+# 加载.env文件
+python-dotenv>=1.0.0
+
+# 可选：如果你使用其他LLM提供商
+# anthropic
+# google-generativeai
